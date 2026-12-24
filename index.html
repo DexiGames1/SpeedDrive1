@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Speed Drive · Dexi Games</title>
+<style>
+:root{--menu-accent:#4fc3f7;--menu-accent-light:#6fd0ff;--menu-accent-dark:#1e88e5}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;touch-action:none}
+#app{position:relative;width:100%;height:100%;overflow:hidden;background:#000}
+canvas#gl{display:block;width:100%;height:100%;position:absolute;inset:0}
+.hidden{display:none!important}
+.screen{position:absolute;inset:0;display:flex;overflow:hidden}
+#vignette{position:absolute;inset:0;pointer-events:none;z-index:40;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,0.45) 100%);display:none}
+#vignette.on{display:block}
+#rainOverlay{position:absolute;inset:0;pointer-events:none;z-index:41;display:none;background:repeating-linear-gradient(100deg,rgba(180,200,220,0.15) 0px,rgba(180,200,220,0.15) 1px,transparent 1px,transparent 8px);animation:rainFall 0.4s linear infinite}
+#rainOverlay.on{display:block}
+@keyframes rainFall{0%{background-position:0 0}100%{background-position:20px 400px}}
+
+/* ПОРТРЕТНОЕ ПРЕДУПРЕЖДЕНИЕ */
+#portraitWarning{position:fixed;inset:0;background:radial-gradient(circle at center,#1a0a2a 0%,#0a0a1a 70%,#000 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;text-align:center;padding:20px;z-index:99999}
+#portraitWarning .icon{font-size:80px;animation:rotatePhone 2s ease-in-out infinite}
+@keyframes rotatePhone{0%,100%{transform:rotate(0deg)}50%{transform:rotate(90deg)}}
+#portraitWarning .t1{font-size:22px;font-weight:900;color:#ff4040;text-shadow:0 0 20px rgba(255,60,60,0.6)}
+#portraitWarning .t2{font-size:15px;color:#cceeff;max-width:300px;line-height:1.5}
+#portraitWarning .t3{font-size:13px;color:#666;margin-top:30px;letter-spacing:2px}
+
+/* ПРИЦЕЛ */
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;pointer-events:none;z-index:55}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:rgba(255,60,60,0.95);box-shadow:0 0 8px rgba(0,0,0,0.9),0 0 12px rgba(255,50,50,0.6)}
+#crosshair::before{top:50%;left:0;right:0;height:2px;transform:translateY(-50%)}
+#crosshair::after{left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%)}
+#crosshair .dot{position:absolute;top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3030;box-shadow:0 0 8px rgba(255,50,50,0.9)}
+
+/* INTRO */
+#intro{background:radial-gradient(ellipse at center,#8a0808 0%,#400000 55%,#000 100%);align-items:center;justify-content:center;z-index:10;overflow:hidden}
+#intro::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 30% 30%,rgba(255,60,60,0.25) 0%,transparent 50%),radial-gradient(circle at 70% 70%,rgba(180,0,0,0.35) 0%,transparent 60%);animation:introPulse 3s ease-in-out infinite}
+@keyframes introPulse{0%,100%{opacity:0.5}50%{opacity:1}}
+.introShapes{position:absolute;inset:0;width:100%;height:100%;z-index:1;opacity:0.6}
+.introLogo{position:relative;text-align:center;z-index:2;animation:logoIn 1.4s cubic-bezier(0.2,0.9,0.3,1.2) 0.4s both}
+@keyframes logoIn{0%{transform:scale(0.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.introLogo .dexi{font-size:11vw;font-weight:900;color:#ff2a2a;letter-spacing:0.04em;line-height:1;text-shadow:0 0 30px #ff2020,0 0 70px #c00000,0 0 120px #800000;font-family:'Arial Black',Impact,sans-serif}
+.introLogo .dexi span{color:#fff;text-shadow:0 0 30px #fff,0 0 60px #ffa0a0}
+.introLogo .subLine{width:55%;height:2px;background:linear-gradient(90deg,transparent,#ff4040,transparent);margin:12px auto 0;animation:lineGrow 1.5s ease-out 1s both}
+@keyframes lineGrow{0%{width:0;opacity:0}100%{width:55%;opacity:1}}
+#btnSkip{position:absolute;bottom:24px;right:24px;background:rgba(255,40,40,0.25);color:#ffcccc;border:2px solid #ff4040;border-radius:30px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer;z-index:100;letter-spacing:1px;backdrop-filter:blur(4px)}
+#btnSkip:active{background:rgba(255,40,40,0.5);transform:scale(0.95)}
+
+/* MENU */
+#menu{background:#0a0a1a;flex-direction:column;align-items:center;justify-content:center;z-index:10}
+.menuBg{position:absolute;inset:0;width:100%;height:100%}
+.menuTopLeft{position:absolute;top:12px;left:12px;background:linear-gradient(135deg,var(--menu-accent-light),var(--menu-accent-dark));color:#fff;padding:10px 18px;border-radius:10px;font-weight:800;font-size:18px;box-shadow:0 4px 20px rgba(0,0,0,0.4);display:flex;align-items:center;gap:8px;z-index:2}
+.menuTopRight{position:absolute;top:14px;right:16px;color:#cceeff;font-weight:700;font-size:15px;z-index:2;text-shadow:0 2px 6px rgba(0,0,0,0.5)}
+.menuButtons{position:relative;z-index:2;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;padding:0 20px}
+.menuBtn{background:linear-gradient(180deg,var(--menu-accent-light),var(--menu-accent-dark));color:#fff;border:none;padding:14px 20px;border-radius:12px;font-size:15px;font-weight:700;cursor:grab;box-shadow:0 4px 16px rgba(0,0,0,0.4),inset 0 2px 0 rgba(255,255,255,0.3);min-width:150px;touch-action:none;position:relative;z-index:5}
+.menuBtn:active{transform:scale(0.95);cursor:grabbing}
+.menuBtn:disabled{background:linear-gradient(180deg,#6a7a8a,#3a4a5a);opacity:0.6;cursor:not-allowed}
+.menuNote{position:absolute;bottom:20px;left:20px;right:20px;text-align:center;color:#bcd8f0;font-size:12px;z-index:2;text-shadow:0 1px 4px rgba(0,0,0,0.6)}
+
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(6px)}
+.pauseBox,.locBox,.settingsBox{background:linear-gradient(180deg,rgba(26,42,74,0.96),rgba(10,26,42,0.96));border:2px solid #4fc3f7;border-radius:16px;padding:24px;min-width:280px;max-width:90vw;max-height:85vh;overflow-y:auto;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,0.8)}
+.pauseBox h2,.locBox h2,.settingsBox h2{color:#4fc3f7;font-size:20px;margin-bottom:16px;text-align:center}
+.pauseBox button,.locBox button,.settingsBox button{display:block;width:100%;margin:8px 0;padding:12px;background:linear-gradient(180deg,#2a4a7a,#1a3a5a);color:#fff;border:1px solid #4fc3f7;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+.pauseBox button:active,.locBox button:active,.settingsBox button:active{transform:scale(0.97)}
+.locItem{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(255,255,255,0.06);border-radius:8px;margin-bottom:8px;font-size:14px}
+.locItem button{width:auto;margin:0;padding:8px 14px;font-size:13px}
+.sectionTitle{color:#cceeff;font-size:13px;margin:16px 0 6px;letter-spacing:0.5px;font-weight:700}
+.weatherBtns,.colorBtns{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+.weatherBtns button,.colorBtns button{flex:1;margin:0;padding:10px;font-size:12px;min-width:70px}
+.weatherBtns button.active,.colorBtns button.active{background:linear-gradient(180deg,#4fc3f7,#1e88e5);border-color:#fff}
+
+#hud{position:absolute;inset:0;pointer-events:none;z-index:50}
+#hud>*{pointer-events:auto}
+#minimap{position:absolute;top:12px;left:12px;width:180px;height:115px;border-radius:12px;border:2px solid rgba(255,255,255,0.35);background:#121820;box-shadow:0 4px 20px rgba(0,0,0,0.65),inset 0 0 12px rgba(0,0,0,0.6);overflow:hidden;cursor:pointer}
+#topRight{position:absolute;top:12px;right:12px;display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55vw}
+#btnPause{width:44px;height:44px;background:rgba(15,20,30,0.78);color:#fff;border:2px solid rgba(255,255,255,0.3);border-radius:12px;font-size:18px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+#money{background:rgba(15,20,30,0.82);color:#ffdd44;padding:9px 12px;border-radius:10px;font-weight:900;font-size:14px;border:1px solid rgba(255,255,255,0.22);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;backdrop-filter:blur(6px);font-variant-numeric:tabular-nums}
+#fuel{background:rgba(15,20,30,0.82);color:#66ff99;padding:9px 12px;border-radius:10px;font-weight:800;font-size:13px;border:1px solid rgba(255,255,255,0.22);backdrop-filter:blur(6px)}
+#fuel.low{color:#ff4444}
+#health{background:rgba(15,20,30,0.82);color:#ff88aa;padding:9px 12px;border-radius:10px;font-weight:900;font-size:14px;border:1px solid rgba(255,255,255,0.22);backdrop-filter:blur(6px)}
+#health.low{color:#ff2222}
+#weaponRow{position:absolute;top:58px;right:12px;display:flex;gap:6px;align-items:center}
+#btnWeapon{width:44px;height:44px;background:rgba(15,20,30,0.82);color:#fff;border:2px solid rgba(255,255,255,0.3);border-radius:12px;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+#btnWeapon.armed{border-color:#ff8844;color:#ffaa55;box-shadow:0 0 14px rgba(255,140,60,0.6)}
+#weaponLabel{background:rgba(15,20,30,0.82);color:#cceeff;padding:7px 10px;border-radius:9px;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,0.2);white-space:nowrap;backdrop-filter:blur(6px);max-width:100px;overflow:hidden;text-overflow:ellipsis}
+/* ===== AIRPORT ===== */
+function createAirport(cx, cz) {
+  var runTex = makeRunwayTexture();
+  var runwayMat = new THREE.MeshStandardMaterial({ map: runTex, roughness: 0.85, metalness: 0.1 });
+  var runway = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK, BLOCK * 1.8), runwayMat);
+  runway.rotation.x = -Math.PI / 2; runway.position.set(cx, 0.04, cz);
+  runway.receiveShadow = true; worldRoot.add(runway);
+
+  var padMat = new THREE.MeshStandardMaterial({ color: 0x5a5e64, roughness: 0.9 });
+  var pad = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK + 8, BLOCK * 1.9), padMat);
+  pad.rotation.x = -Math.PI / 2; pad.position.set(cx, 0.02, cz);
+  pad.receiveShadow = true; worldRoot.add(pad);
+
+  var term = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 8),
+    new THREE.MeshStandardMaterial({ map: makeBuildingTexture(0x8ab4d4, 0), roughness: 0.55, metalness: 0.2 }));
+  term.position.set(cx + BLOCK / 2 + 6, 3, cz - 8); term.castShadow = true; worldRoot.add(term);
+
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('AIRPORT', '#1a4a8a', '#ffffff') }));
+  sign.position.set(cx + BLOCK / 2 + 6, 7, cz - 8); sign.rotation.y = -Math.PI / 2; worldRoot.add(sign);
+
+  var plane = new Car(new THREE.Vector3(cx, 0, cz), 0, CAR_MODELS.plane.color, 'plane');
+  plane.type = 'parked'; plane.maxSpeed = CAR_MODELS.plane.maxSpeed; plane.accel = CAR_MODELS.plane.accel;
+  game.parkedCars.push(plane); game.allCars.push(plane);
+
+  var plane2 = new Car(new THREE.Vector3(cx - 4, 0, cz - BLOCK / 2 - 8), 0, 0xee4444, 'plane');
+  plane2.type = 'parked'; plane2.maxSpeed = CAR_MODELS.plane.maxSpeed; plane2.accel = CAR_MODELS.plane.accel;
+  game.parkedCars.push(plane2); game.allCars.push(plane2);
+
+  var fighter = new Car(new THREE.Vector3(cx + 4, 0, cz + BLOCK / 2 + 4), 0, CAR_MODELS.fighter.color, 'fighter');
+  fighter.type = 'parked'; fighter.maxSpeed = CAR_MODELS.fighter.maxSpeed; fighter.accel = CAR_MODELS.fighter.accel;
+  game.parkedCars.push(fighter); game.allCars.push(fighter);
+
+  game.buildings.push({ x: cx + BLOCK / 2 + 6, z: cz - 8, w: 10, d: 8, h: 6 });
+}
+
+function createRailStation(cx, cz) {
+  var pad = new THREE.Mesh(new THREE.PlaneGeometry(BLOCK + 4, BLOCK),
+    new THREE.MeshStandardMaterial({ color: 0x6a5a3a, roughness: 0.95 }));
+  pad.rotation.x = -Math.PI / 2; pad.position.set(cx, 0.02, cz);
+  pad.receiveShadow = true; worldRoot.add(pad);
+
+  var sleeperMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.95 });
+  var railMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, metalness: 0.9, roughness: 0.25, envMap: envMap, envMapIntensity: 1.3 });
+
+  var railLen = BLOCK * 1.2;
+  var sleeperGeo = new THREE.BoxGeometry(3.4, 0.12, 0.4);
+  for (var s = -railLen / 2; s < railLen / 2; s += 1.8) {
+    var sleeper = new THREE.Mesh(sleeperGeo, sleeperMat);
+    sleeper.position.set(cx, 0.08, cz + s); worldRoot.add(sleeper);
+  }
+  var railL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, railLen), railMat);
+  railL.position.set(cx - 0.8, 0.18, cz); railL.castShadow = true; worldRoot.add(railL);
+  var railR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, railLen), railMat);
+  railR.position.set(cx + 0.8, 0.18, cz); railR.castShadow = true; worldRoot.add(railR);
+
+  var train = new Car(new THREE.Vector3(cx, 0.18, cz), 0, CAR_MODELS.train.color, 'train');
+  train.type = 'parked'; train.maxSpeed = CAR_MODELS.train.maxSpeed; train.accel = CAR_MODELS.train.accel;
+  game.parkedCars.push(train); game.allCars.push(train);
+
+  var plat = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, BLOCK),
+    new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.85 }));
+  plat.position.set(cx + 4, 0.2, cz); plat.castShadow = true; plat.receiveShadow = true; worldRoot.add(plat);
+
+  var roof = new THREE.Mesh(new THREE.BoxGeometry(5, 0.15, BLOCK * 0.8),
+    new THREE.MeshStandardMaterial({ color: 0x2a3a5a, metalness: 0.3, roughness: 0.5 }));
+  roof.position.set(cx + 4, 4, cz); roof.castShadow = true; worldRoot.add(roof);
+  var poleGeo = new THREE.CylinderGeometry(0.12, 0.12, 4, 6);
+  var poleMat = new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.6, roughness: 0.4 });
+  for (var p = -BLOCK * 0.35; p < BLOCK * 0.35; p += 8) {
+    var pole = new THREE.Mesh(poleGeo, poleMat);
+    pole.position.set(cx + 4, 2, cz + p); worldRoot.add(pole);
+  }
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.8),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture('СТАНЦИЯ', '#5a2a1a', '#ffdca0') }));
+  sign.position.set(cx + 4, 5.2, cz - BLOCK / 2); worldRoot.add(sign);
+}
+
+/* ===== RIVERS ===== */
+function createRivers() {
+  waterMat = new THREE.ShaderMaterial({
+    uniforms: {
+      time: { value: 0 },
+      sunDir: { value: new THREE.Vector3(0.55, 0.75, 0.45).normalize() },
+      deepColor: { value: new THREE.Color(0x0a3058) },
+      shallowColor: { value: new THREE.Color(0x2c88cc) },
+      skyColor: { value: new THREE.Color(0x8cc4f0) }
+    },
+    vertexShader: 'varying vec3 vWorldPos; uniform float time; void main(){ vec3 p = position; vec4 wp = modelMatrix * vec4(p, 1.0); wp.y += sin(wp.x * 0.15 + time * 1.5) * 0.12 + cos(wp.z * 0.18 + time * 1.1) * 0.12; vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+    fragmentShader: 'uniform float time; uniform vec3 sunDir; uniform vec3 deepColor; uniform vec3 shallowColor; uniform vec3 skyColor; varying vec3 vWorldPos; void main(){ vec3 n = normalize(vec3(sin(vWorldPos.x * 0.35 + time * 1.8) * 0.28 + cos(vWorldPos.z * 0.45 + time) * 0.22, 1.0, cos(vWorldPos.z * 0.35 + time * 1.4) * 0.28 + sin(vWorldPos.x * 0.4 + time) * 0.22)); vec3 viewDir = normalize(cameraPosition - vWorldPos); float fres = pow(1.0 - max(dot(viewDir, n), 0.0), 2.2); vec3 col = mix(deepColor, shallowColor, fres * 0.7 + 0.25); col = mix(col, skyColor, fres * 0.55); vec3 h = normalize(sunDir + viewDir); float spec = pow(max(dot(n, h), 0.0), 120.0) * 1.6; col += vec3(1.0, 0.95, 0.8) * spec; gl_FragColor = vec4(col, 0.92); }',
+    transparent: true
+  });
+
+  var rivers = [
+    { x: -HALF - 250, z: 0, w: 70, d: 3000 },
+    { x: HALF + 250, z: 0, w: 70, d: 3000 },
+    { x: 0, z: HALF + 250, w: 3000, d: 70 }
+  ];
+  for (var i = 0; i < rivers.length; i++) {
+    var r = rivers[i];
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d, 12, 60), waterMat);
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(r.x, -0.35, r.z); worldRoot.add(mesh);
+  }
+}
+
+/* ===== WINDING ROADS ===== */
+function createWindingRoads() {
+  addWindingRoad([
+    { x: -6, y: 0, z: -HALF - 8 }, { x: -120, y: 0, z: -HALF - 60 },
+    { x: -260, y: 0, z: -HALF - 100 }, { x: -420, y: 4, z: -HALF - 180 },
+    { x: -560, y: 5, z: -HALF - 260 }, { x: -720, y: 5, z: -HALF - 340 },
+    { x: -900, y: 3, z: -HALF - 480 }, { x: -1100, y: 0, z: -HALF - 650 },
+    { x: -1300, y: 0, z: -HALF - 900 }
+  ], 12, 'Северная');
+
+  addWindingRoad([
+    { x: 6, y: 0, z: HALF + 8 }, { x: 140, y: 0, z: HALF + 90 },
+    { x: 300, y: 0, z: HALF + 60 }, { x: 460, y: 0, z: HALF + 160 },
+    { x: 620, y: 0, z: HALF + 260 }, { x: 800, y: 0, z: HALF + 200 },
+    { x: 1000, y: 0, z: HALF + 320 }, { x: 1250, y: 0, z: HALF + 520 },
+    { x: 1500, y: 0, z: HALF + 800 }
+  ], 12, 'Южная');
+
+  addWindingRoad([
+    { x: HALF + 8, y: 0, z: 6 }, { x: HALF + 120, y: 0, z: 80 },
+    { x: HALF + 240, y: 0, z: 40 }, { x: HALF + 380, y: 3, z: 140 },
+    { x: HALF + 520, y: 5, z: 240 }, { x: HALF + 580, y: 5, z: 360 },
+    { x: HALF + 680, y: 3, z: 460 }, { x: HALF + 840, y: 0, z: 580 },
+    { x: HALF + 1050, y: 0, z: 750 }
+  ], 12, 'Восточная');
+
+  addWindingRoad([
+    { x: -HALF - 8, y: 0, z: -6 }, { x: -HALF - 120, y: 0, z: -90 },
+    { x: -HALF - 240, y: 0, z: -50 }, { x: -HALF - 360, y: 0, z: -160 },
+    { x: -HALF - 500, y: 0, z: -280 }, { x: -HALF - 620, y: 0, z: -210 },
+    { x: -HALF - 800, y: 0, z: -380 }, { x: -HALF - 1050, y: 0, z: -520 },
+    { x: -HALF - 1300, y: 0, z: -750 }
+  ], 12, 'Западная');
+}
+
+function addWindingRoad(controlPoints, width, name) {
+  var pts = controlPoints.map(function(p) { return new THREE.Vector3(p.x, p.y, p.z); });
+  var curve = new THREE.CatmullRomCurve3(pts, false);
+  var points = curve.getPoints(56);
+  var road = {
+    name: name, width: width, curve: curve, points: points,
+    segments: [],
+    minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity
+  };
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i];
+    if (p.x < road.minX) road.minX = p.x; if (p.x > road.maxX) road.maxX = p.x;
+    if (p.z < road.minZ) road.minZ = p.z; if (p.z > road.maxZ) road.maxZ = p.z;
+  }
+  road.minX -= width; road.maxX += width; road.minZ -= width; road.maxZ += width;
+  for (var j = 0; j < points.length - 1; j++) {
+    road.segments.push({
+      x1: points[j].x, z1: points[j].z, y1: points[j].y,
+      x2: points[j + 1].x, z2: points[j + 1].z, y2: points[j + 1].y
+    });
+  }
+  createWindingRoadMesh(points, width);
+  game.windingRoads.push(road);
+  return road;
+}
+
+var sharedRoadStripMat = null;
+function createWindingRoadMesh(points, width) {
+  var halfW = width / 2;
+  var positions = [], uvs = [], indices = [];
+  var leftPts = [], rightPts = [];
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i];
+    var tangent;
+    if (i === 0) tangent = points[1].clone().sub(points[0]).normalize();
+    else if (i === points.length - 1) tangent = points[i].clone().sub(points[i - 1]).normalize();
+    else tangent = points[i + 1].clone().sub(points[i - 1]).normalize();
+    var perp = new THREE.Vector3(-tangent.z, 0, tangent.x);
+    if (perp.lengthSq() < 0.0001) perp.set(1, 0, 0);
+    perp.normalize();
+    leftPts.push(p.clone().add(perp.clone().multiplyScalar(halfW)));
+    rightPts.push(p.clone().add(perp.clone().multiplyScalar(-halfW)));
+  }
+  for (var k = 0; k < points.length; k++) {
+    var l = leftPts[k], r = rightPts[k];
+    positions.push(l.x, l.y, l.z, r.x, r.y, r.z);
+    uvs.push(0, k * 0.5, 1, k * 0.5);
+  }
+  for (var m = 0; m < points.length - 1; m++) {
+/* ===== CAR MESHES ===== */
+var carWheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18);
+var carWheelMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.92 });
+var carRimMat = null;
+var carShadowTex = null;
+
+function getCarRimMat() {
+  if (!carRimMat) {
+    carRimMat = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.9, roughness: 0.2, envMap: envMap, envMapIntensity: 1.4 });
+  }
+  return carRimMat;
+}
+
+function getCarShadowTex() {
+  if (carShadowTex) return carShadowTex;
+  var c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  var ctx = c.getContext('2d');
+  var g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, 'rgba(0,0,0,0.62)'); g.addColorStop(0.6, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  carShadowTex = new THREE.CanvasTexture(c);
+  return carShadowTex;
+}
+
+function addDriverHead(vehicleMesh) {
+  var headGroup = new THREE.Group();
+  var skinMat = new THREE.MeshStandardMaterial({ color: 0xffcc99, roughness: 0.7 });
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), skinMat);
+  head.position.y = 0;
+  headGroup.add(head);
+  var eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  var eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), eyeMat);
+  eyeL.position.set(-0.07, 0.03, 0.21); headGroup.add(eyeL);
+  var eyeR = eyeL.clone(); eyeR.position.x = 0.07; headGroup.add(eyeR);
+  var mouth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0x882222 }));
+  mouth.position.set(0, -0.08, 0.21); headGroup.add(mouth);
+  var hairMat = new THREE.MeshStandardMaterial({ color: randChoice([0x1e150c, 0x553311, 0xaa8844, 0x222222]), roughness: 0.9 });
+  var hair = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hairMat);
+  hair.position.y = 0.05; headGroup.add(hair);
+  headGroup.position.set(0, 1.32, -0.2);
+  vehicleMesh.add(headGroup);
+  return headGroup;
+}
+
+function makeF1CarMesh() {
+  var g = new THREE.Group();
+  var bodyMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0c1f52, metalness: 0.7, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.08,
+    envMap: envMap, envMapIntensity: 1.6
+  });
+  var accentMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffcc00, metalness: 0.6, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.1,
+    envMap: envMap, envMapIntensity: 1.4
+  });
+  var redMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd81010, metalness: 0.55, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.12,
+    envMap: envMap, envMapIntensity: 1.4
+  });
+  var blackMat = new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.4, roughness: 0.55 });
+  var carbonMat = new THREE.MeshStandardMaterial({ color: 0x14161a, metalness: 0.55, roughness: 0.35 });
+  var tireMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 0.95 });
+  var rimMat = new THREE.MeshStandardMaterial({ color: 0xe0b010, metalness: 0.9, roughness: 0.2, envMap: envMap, envMapIntensity: 1.5 });
+
+  var nose = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 1.9), bodyMat);
+  nose.position.set(0, 0.43, 2.15); nose.castShadow = true; g.add(nose);
+  var noseTip = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.85, 4), bodyMat);
+  noseTip.rotation.x = Math.PI / 2; noseTip.rotation.y = Math.PI / 4;
+  noseTip.position.set(0, 0.43, 3.2); noseTip.castShadow = true; g.add(noseTip);
+  var chassis = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.36, 3.7), bodyMat);
+  chassis.position.set(0, 0.43, 0); chassis.castShadow = true; g.add(chassis);
+  var cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 1.15), blackMat);
+  cockpit.position.set(0, 0.74, -0.05); cockpit.castShadow = true; g.add(cockpit);
+
+  var helmet = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 12),
+    new THREE.MeshPhysicalMaterial({ color: 0xff3b10, metalness: 0.4, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, envMap: envMap, envMapIntensity: 1.3 }));
+  helmet.position.set(0, 1.04, -0.05); helmet.castShadow = true; g.add(helmet);
+  var visor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 0.06),
+    new THREE.MeshPhysicalMaterial({ color: 0x111522, metalness: 0.95, roughness: 0.03, clearcoat: 1, envMap: envMap, envMapIntensity: 2 }));
+  visor.position.set(0, 1.06, 0.18); g.add(visor);
+  var halo = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.042, 6, 18, Math.PI), carbonMat);
+  halo.position.set(0, 0.97, -0.05); halo.rotation.x = Math.PI / 2; g.add(halo);
+
+  var rear = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 1.25), bodyMat);
+  rear.position.set(0, 0.52, -1.65); rear.castShadow = true; g.add(rear);
+  var fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 1.4), bodyMat);
+  fin.position.set(0, 0.95, -1.5); fin.castShadow = true; g.add(fin);
+  var finStripe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 1.1), redMat);
+  finStripe.position.set(0, 1.0, -1.5); g.add(finStripe);
+
+  var podL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 1.55), bodyMat);
+  podL.position.set(-0.57, 0.52, -0.4); podL.castShadow = true; g.add(podL);
+  var podR = podL.clone(); podR.position.x = 0.57; g.add(podR);
+  var stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 1.25), accentMat);
+  stripeL.position.set(-0.57, 0.68, -0.4); g.add(stripeL);
+  var stripeR = stripeL.clone(); stripeR.position.x = 0.57; g.add(stripeR);
+
+  var fWing = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.08, 0.52), carbonMat);
+  fWing.position.set(0, 0.2, 2.65); fWing.castShadow = true; g.add(fWing);
+  var fStripe = new THREE.Mesh(new THREE.BoxGeometry(1.97, 0.06, 0.16), accentMat);
+  fStripe.position.set(0, 0.26, 2.8); g.add(fStripe);
+
+  var rWing = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.58, 0.12), bodyMat);
+  rWing.position.set(0, 1.38, -2.24); rWing.castShadow = true; g.add(rWing);
+  var rStripe = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.22, 0.14), accentMat);
+  rStripe.position.set(0, 1.54, -2.24); g.add(rStripe);
+  var rTop = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.08, 0.34), carbonMat);
+  rTop.position.set(0, 1.7, -2.18); g.add(rTop);
+
+  var diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.26, 0.42), carbonMat);
+  diffuser.position.set(0, 0.16, -2.42); g.add(diffuser);
+  var floor = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.06, 3.6), carbonMat);
+  floor.position.set(0, 0.22, 0.15); g.add(floor);
+  var exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.36, 10), blackMat);
+  exhaust.rotation.x = Math.PI / 2; exhaust.position.set(0, 0.98, -2.2); g.add(exhaust);
+
+  var wheelGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.38, 20);
+  var rimGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.4, 16);
+  var wheelPos = [
+    { x: -1.07, y: 0.43, z: 1.68 }, { x: 1.07, y: 0.43, z: 1.68 },
+    { x: -1.17, y: 0.47, z: -1.78 }, { x: 1.17, y: 0.47, z: -1.78 }
+  ];
+  var wheels = [];
+  for (var wi = 0; wi < wheelPos.length; wi++) {
+    var wp = wheelPos[wi];
+    var w = new THREE.Mesh(wheelGeo, tireMat);
+    w.rotation.z = Math.PI / 2; w.position.set(wp.x, wp.y, wp.z);
+    g.add(w);
+    var rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.z = Math.PI / 2; rim.position.set(wp.x, wp.y, wp.z);
+    g.add(rim);
+    wheels.push(w);
+  }
+
+  var hlMat = new THREE.MeshBasicMaterial({ color: 0xccc088 });
+  var hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.06), hlMat);
+  hl1.position.set(-0.15, 0.55, 2.55); g.add(hl1);
+  var hl2 = hl1.clone(); hl2.position.x = 0.15; g.add(hl2);
+
+  var shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.6),
+    new THREE.MeshBasicMaterial({ map: getCarShadowTex(), transparent: true, depthWrite: false, opacity: 0.85 }));
+  shadowPlane.rotation.x = -Math.PI / 2; shadowPlane.position.y = 0.025; g.add(shadowPlane);
+
+  g.userData = { bodyMat: bodyMat, accentMat: accentMat, wheels: wheels, isF1: true, headlightMat: hlMat };
+  return g;
+}
+
+function makeFighterMesh(color) {
+  var g = new THREE.Group();
+  var bodyMat = new THREE.MeshPhysicalMaterial({
+    color: color, metalness: 0.85, roughness: 0.25, clearcoat: 1.0, clearcoatRoughness: 0.08,
+    envMap: envMap, envMapIntensity: 1.6
+  });
+  var glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2a4a6a, metalness: 0.95, roughness: 0.02, transparent: true, opacity: 0.65,
+    clearcoat: 1, envMap: envMap, envMapIntensity: 2
+  });
+  var accentMat = new THREE.MeshStandardMaterial({ color: 0xff3322, metalness: 0.6, roughness: 0.35 });
+
+  var fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 8.0), bodyMat);
+  fuselage.position.set(0, 1.6, 0); fuselage.castShadow = true; g.add(fuselage);
+
+  var nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.5, 8), bodyMat);
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.6, 6.0);
+  nose.castShadow = true; g.add(nose);
+
+  var cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), glassMat);
+  cockpit.position.set(0, 2.15, 2.2); cockpit.scale.set(1, 0.8, 2.2); g.add(cockpit);
+
+  var wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0);
+  wingShape.lineTo(4.0, 1.5);
+  wingShape.lineTo(4.0, 2.0);
+  wingShape.lineTo(0.5, 3.5);
+  wingShape.lineTo(0, 3.5);
+  wingShape.lineTo(0, 0);
+  var wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.12, bevelEnabled: false });
+  var wingL = new THREE.Mesh(wingGeo, bodyMat);
+  wingL.rotation.x = Math.PI / 2; wingL.rotation.z = 0;
+  wingL.position.set(-0.6, 1.9, -3.5); wingL.castShadow = true; g.add(wingL);
+  var wingR = new THREE.Mesh(wingGeo, bodyMat);
+  wingR.rotation.x = Math.PI / 2; wingR.rotation.z = Math.PI;
+  wingR.position.set(0.6, 1.9, -3.5); wingR.castShadow = true; g.add(wingR);
+
+  var stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 3.0), accentMat);
+  stripeL.position.set(-2.5, 1.95, -1.5); g.add(stripeL);
+  var stripeR = stripeL.clone(); stripeR.position.x = 2.5; g.add(stripeR);
